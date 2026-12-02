@@ -1,77 +1,66 @@
 "use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Label, TextInput } from "flowbite-react";
-import React, { useState } from "react";
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from "formik";
-import * as Yup from "yup";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import AuthLoadingButton from "@/app/components/resuable/button/AuthLoading";
 import AuthButton from "@/app/components/resuable/button/AuthButton";
+import { useForgotPasswordMutation } from "@/utils/hooks/useAuth";
 
-interface FormValues {
-  email: string;
-}
+const schema = z.object({
+  email: z.string().email("Invalid email format").min(1, "Email is required"),
+});
+type FormValues = z.infer<typeof schema>;
 
 const AuthForgotPassword = () => {
-  const [loading, setLoading] = useState(false);
-  const validationSchema = Yup.object({
-    email: Yup.string()
-      .email("Invalid email format")
-      .required("Email is required"),
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, touchedFields },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "" },
   });
+  const mutation = useForgotPasswordMutation();
 
-  const handleSubmit = (
-    values: FormValues,
-    { resetForm }: FormikHelpers<FormValues>,
-  ) => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      resetForm();
-      console.log("Submitted Data:", values);
-    }, 1500);
+  const onSubmit = (values: FormValues) => {
+    mutation.mutate(values, {
+      onSuccess: () => {
+        reset();
+        console.log("Submitted Data:", values);
+      },
+    });
   };
-  return (
-    <>
-      <Formik
-        initialValues={{ email: "" }}
-        validationSchema={validationSchema}
-        onSubmit={handleSubmit}
-      >
-        {({ touched, errors }) => (
-          <Form className="mt-6">
-            {/* Email */}
-            <div className="mb-4">
-              <Label
-                htmlFor="email"
-                value="Email Address *"
-                className="mb-2 block"
-              />
-              <Field
-                id="email"
-                name="email"
-                type="text"
-                className={`form-control w-full ${touched.email && errors.email ? "error" : ""}`}
-                sizing="lg"
-                as={TextInput}
-              />
-              <ErrorMessage
-                name="email"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
 
-            {/* Submit Button */}
-            <div className="mt-6">
-              {loading ? (
-                <AuthLoadingButton />
-              ) : (
-                <AuthButton>Forgot Password</AuthButton>
-              )}
-            </div>
-          </Form>
+  return (
+    <form className="mt-6" onSubmit={handleSubmit(onSubmit)}>
+      <div className="mb-4">
+        <Label htmlFor="email" value="Email Address *" className="mb-2 block" />
+        <TextInput
+          id="email"
+          type="text"
+          {...register("email")}
+          className={`form-control w-full ${
+            touchedFields.email && errors.email ? "error" : ""
+          }`}
+          sizing="lg"
+        />
+        {errors.email && (
+          <div className="text-red-500 text-sm mt-1">
+            {errors.email.message}
+          </div>
         )}
-      </Formik>
-    </>
+      </div>
+      <div className="mt-6">
+        {mutation.isPending ? (
+          <AuthLoadingButton />
+        ) : (
+          <AuthButton>Forgot Password</AuthButton>
+        )}
+      </div>
+    </form>
   );
 };
 

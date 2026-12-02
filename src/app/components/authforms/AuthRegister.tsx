@@ -1,245 +1,191 @@
 "use client";
 
-import { useState } from "react";
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from "formik";
-import * as Yup from "yup";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Label, Progress, TextInput } from "flowbite-react";
+import { useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { HiEye, HiEyeOff } from "react-icons/hi";
+import { z } from "zod";
 import AuthLoadingButton from "@/app/components/resuable/button/AuthLoading";
 import AuthButton from "@/app/components/resuable/button/AuthButton";
+import { useRegisterMutation } from "@/utils/hooks/useAuth";
 
-interface FormValues {
-  name: string;
-  company_name: string;
-  email: string;
-  password: string;
-}
+const schema = z.object({
+  name: z.string().min(1, "Full Name is required"),
+  company_name: z.string().min(1, "Company Name is required"),
+  email: z
+    .string()
+    .email("Invalid email format")
+    .min(1, "Email Address is required"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters long")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/\d/, "Password must contain a number")
+    .regex(
+      /[!@#$%^&*(),.?":{}|<>]/,
+      "Password must contain a special character",
+    ),
+});
+type FormValues = z.infer<typeof schema>;
 
 const AuthRegister = () => {
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [progressColor, setProgressColor] = useState("#DC2626");
-  const [progressStrength, setProgressStrength] = useState("Weak");
-
-  // Validation schema
-  const validationSchema = Yup.object({
-    company_name: Yup.string().required("Company Name is required"),
-    name: Yup.string().required("Full Name is required"),
-    email: Yup.string()
-      .email("Invalid email format")
-      .required("Email Address is required"),
-    password: Yup.string()
-      .required("Password is required")
-      .matches(
-        RegExp("(.*[a-z].*)"),
-        "Password must contain at least one lowercase letter",
-      )
-      .matches(
-        RegExp("(.*[A-Z].*)"),
-        "Password must contain at least one uppercase letter",
-      )
-      .matches(
-        RegExp("(.*[a-z].*)"),
-        "Password must contain at least one lowercase letter",
-      )
-      .matches(RegExp("(.*\\d.*)"), "Password must contain a number")
-      .matches(
-        RegExp('[!@#$%^&*(),/.?":{}|<>]'),
-        "Password must contain a special character",
-      )
-      .min(8, "Password must be at least 8 characters long"),
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, touchedFields },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: "", company_name: "", email: "", password: "" },
   });
+  const password = useWatch({ control, name: "password" }) || "";
+  const mutation = useRegisterMutation();
 
-  // Handle form submission
-  const handleSubmit = (
-    values: FormValues,
-    { resetForm }: FormikHelpers<FormValues>,
-  ) => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      resetForm();
-      console.log("Submitted Data:", values);
-    }, 1500);
-  };
+  const conditions = [
+    password.length >= 8,
+    /[A-Z]/.test(password),
+    /[a-z]/.test(password),
+    /\d/.test(password),
+    /[!@#$%^&*(),.?":{}|<>]/.test(password),
+  ];
+  const progress = Math.floor(
+    (conditions.filter(Boolean).length / conditions.length) * 100,
+  );
+  const progressColor =
+    progress <= 25
+      ? "error"
+      : progress <= 50
+      ? "warning"
+      : progress <= 70
+      ? "primary"
+      : "success";
+  const progressStrength =
+    progress <= 25
+      ? "Weak"
+      : progress <= 50
+      ? "Fair"
+      : progress <= 70
+      ? "Good"
+      : "Strong";
 
   return (
-    <Formik
-      initialValues={{ company_name: "", name: "", email: "", password: "" }}
-      validationSchema={validationSchema}
-      onSubmit={handleSubmit}
+    <form
+      className="mt-6"
+      onSubmit={handleSubmit((values) =>
+        mutation.mutate(values, {
+          onSuccess: () => {
+            reset();
+            console.log("Submitted Data:", values);
+          },
+        }),
+      )}
     >
-      {({ touched, errors, values }) => {
-        const validationConditions = [
-          { condition: "Password is valid", isValid: !errors.password },
-          {
-            condition: "Password is at least 8 characters long",
-            isValid: values.password.length >= 8,
-          },
-          {
-            condition: "Password contains at least one uppercase letter",
-            isValid: /[A-Z]/.test(values.password),
-          },
-          {
-            condition: "Password contains at least one lowercase letter",
-            isValid: /[a-z]/.test(values.password),
-          },
-          {
-            condition: "Password contains at least one number",
-            isValid: /\d/.test(values.password),
-          },
-          {
-            condition: "Password contains at least one special character",
-            isValid: /[!@#$%^&*(),.?":{}|<>]/.test(values.password),
-          },
-        ];
-
-        const fulfilledConditions = validationConditions.filter(
-          (condition) => condition.isValid,
-        );
-
-        // let progress = 0;
-        const progress = Math.floor(
-          (fulfilledConditions.length / validationConditions.length) * 100,
-        );
-
-        if (progress <= 25) {
-          setProgressColor("error");
-          setProgressStrength("Weak");
-        } else if (progress > 25 && progress <= 50) {
-          setProgressColor("warning");
-          setProgressStrength("Fair");
-        } else if (progress > 50 && progress <= 70) {
-          setProgressColor("primary");
-          setProgressStrength("Good");
-        } else if (progress > 70) {
-          setProgressColor("success");
-          setProgressStrength("Strong");
-        }
-        return (
-          <Form className="mt-6">
-            {/* Full Name */}
-            <div className="mb-4">
-              <Label
-                htmlFor="name"
-                value="Full Name *"
-                className="mb-2 block"
-              />
-              <Field
-                id="name"
-                name="name"
-                type="text"
-                className={`form-control w-full ${
-                  touched.name && errors.name ? "error" : ""
-                }`}
-                sizing="lg"
-                as={TextInput}
-              />
-              <ErrorMessage
-                name="name"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Company Name */}
-            <div className="mb-4">
-              <Label
-                htmlFor="company_name"
-                value="Company Name *"
-                className="mb-2 block"
-              />
-              <Field
-                id="company_name"
-                name="company_name"
-                type="text"
-                className={`form-control w-full ${touched.company_name && errors.company_name ? "error" : ""}`}
-                sizing="lg"
-                as={TextInput}
-              />
-              <ErrorMessage
-                name="company_name"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Email */}
-            <div className="mb-4">
-              <Label
-                htmlFor="email"
-                value="Email Address *"
-                className="mb-2 block"
-              />
-              <Field
-                id="email"
-                name="email"
-                type="text"
-                className={`form-control w-full ${touched.email && errors.email ? "error" : ""}`}
-                sizing="lg"
-                as={TextInput}
-              />
-              <ErrorMessage
-                name="email"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Password */}
-            <div className="mb-4">
-              <Label
-                htmlFor="password"
-                value="Password *"
-                className="mb-2 block"
-              />
-              <div className="relative w-full">
-                <Field
-                  id="password"
-                  name="password"
-                  sizing="lg"
-                  type={showPassword ? "text" : "password"}
-                  className={`form-control w-full ${touched.password && errors.password ? "error" : ""}`}
-                  as={TextInput}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-3 flex items-center text-gray-500"
-                >
-                  {showPassword ? <HiEyeOff size={22} /> : <HiEye size={22} />}
-                </button>
-              </div>
-              <div className="mt-3">
-                {values.password !== "" && (
-                  <Progress
-                    progress={progress}
-                    textLabel={progressStrength}
-                    size="lg"
-                    color={progressColor}
-                    labelText
-                  />
-                )}
-              </div>
-              <ErrorMessage
-                name="password"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Submit Button */}
-            <div className="mt-6">
-              {loading ? (
-                <AuthLoadingButton />
-              ) : (
-                <AuthButton>Sign Up</AuthButton>
-              )}
-            </div>
-          </Form>
-        );
-      }}
-    </Formik>
+      <div className="mb-4">
+        <Label htmlFor="name" value="Full Name *" className="mb-2 block" />
+        <TextInput
+          id="name"
+          type="text"
+          {...register("name")}
+          className={`form-control w-full ${
+            touchedFields.name && errors.name ? "error" : ""
+          }`}
+          sizing="lg"
+        />
+        {errors.name && (
+          <div className="text-red-500 text-sm mt-1">{errors.name.message}</div>
+        )}
+      </div>
+      <div className="mb-4">
+        <Label
+          htmlFor="company_name"
+          value="Company Name *"
+          className="mb-2 block"
+        />
+        <TextInput
+          id="company_name"
+          type="text"
+          {...register("company_name")}
+          className={`form-control w-full ${
+            touchedFields.company_name && errors.company_name ? "error" : ""
+          }`}
+          sizing="lg"
+        />
+        {errors.company_name && (
+          <div className="text-red-500 text-sm mt-1">
+            {errors.company_name.message}
+          </div>
+        )}
+      </div>
+      <div className="mb-4">
+        <Label
+          htmlFor="email"
+          value="Email Address *"
+          className="mb-2 block"
+        />
+        <TextInput
+          id="email"
+          type="text"
+          {...register("email")}
+          className={`form-control w-full ${
+            touchedFields.email && errors.email ? "error" : ""
+          }`}
+          sizing="lg"
+        />
+        {errors.email && (
+          <div className="text-red-500 text-sm mt-1">{errors.email.message}</div>
+        )}
+      </div>
+      <div className="mb-4">
+        <Label
+          htmlFor="password"
+          value="Password *"
+          className="mb-2 block"
+        />
+        <div className="relative w-full">
+          <TextInput
+            id="password"
+            {...register("password")}
+            sizing="lg"
+            type={showPassword ? "text" : "password"}
+            className={`form-control w-full ${
+              touchedFields.password && errors.password ? "error" : ""
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((value) => !value)}
+            className="absolute inset-y-0 right-3 flex items-center text-gray-500"
+          >
+            {showPassword ? <HiEyeOff size={22} /> : <HiEye size={22} />}
+          </button>
+        </div>
+        {password !== "" && (
+          <div className="mt-3">
+            <Progress
+              progress={progress}
+              textLabel={progressStrength}
+              size="lg"
+              color={progressColor as "error" | "warning" | "primary" | "success"}
+              labelText
+            />
+          </div>
+        )}
+        {errors.password && (
+          <div className="text-red-500 text-sm mt-1">{errors.password.message}</div>
+        )}
+      </div>
+      <div className="mt-6">
+        {mutation.isPending ? (
+          <AuthLoadingButton />
+        ) : (
+          <AuthButton>Sign Up</AuthButton>
+        )}
+      </div>
+    </form>
   );
 };
 

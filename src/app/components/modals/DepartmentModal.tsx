@@ -1,14 +1,14 @@
 import React from "react";
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from "formik";
-import * as Yup from "yup";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
 import { Label, TextInput } from "flowbite-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import AuthLoadingButton from "../resuable/button/AuthLoading";
 import AuthButton from "../resuable/button/AuthButton";
 
-interface FormValues {
-  name: string;
-  // lead: string;
-}
+const schema = z.object({ name: z.string().min(1, "Password is required") });
+type FormValues = z.infer<typeof schema>;
 
 const DepartmentModal = ({
   loading,
@@ -17,61 +17,62 @@ const DepartmentModal = ({
   loading: boolean;
   setLoading: (e: boolean) => void;
 }) => {
-  const validationSchema = Yup.object({
-    name: Yup.string().required("Password is required"),
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: "" },
+  });
+  const mutation = useMutation({
+    mutationFn: async (values: FormValues) => values,
   });
 
-  const handleSubmit = (
-    values: FormValues,
-    { resetForm }: FormikHelpers<FormValues>,
-  ) => {
+  const onSubmit = (values: FormValues) => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      resetForm();
-      console.log("Submitted Data:", values);
-    }, 1500);
+    mutation.mutate(values, {
+      onSuccess: () => {
+        setTimeout(() => {
+          setLoading(false);
+          reset();
+          console.log("Submitted Data:", values);
+        }, 1500);
+      },
+    });
   };
+
   return (
     <div className="space-y-6">
-      <Formik
-        initialValues={{ name: "" }}
-        validationSchema={validationSchema}
-        onSubmit={handleSubmit}
-      >
-        {({}) => (
-          <Form className="mt-6">
-            {/* Email */}
-            <div className="mb-4">
-              <Label
-                htmlFor="email"
-                value="Department Name"
-                className="mb-2 block"
-              />
-              <Field
-                id="name"
-                name="name"
-                type="text"
-                className="form-control w-full"
-                sizing="lg"
-                as={TextInput}
-              />
-              <ErrorMessage
-                name="name"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
+      <form className="mt-6" onSubmit={handleSubmit(onSubmit)}>
+        <div className="mb-4">
+          <Label
+            htmlFor="name"
+            value="Department Name"
+            className="mb-2 block"
+          />
+          <TextInput
+            id="name"
+            {...register("name")}
+            type="text"
+            className="form-control w-full"
+            sizing="lg"
+          />
+          {errors.name && (
+            <div className="text-red-500 text-sm mt-1">
+              {errors.name.message}
             </div>
-            <div className="mt-6">
-              {loading ? (
-                <AuthLoadingButton>Onboarding</AuthLoadingButton>
-              ) : (
-                <AuthButton>Onboarding</AuthButton>
-              )}
-            </div>
-          </Form>
-        )}
-      </Formik>
+          )}
+        </div>
+        <div className="mt-6">
+          {loading ? (
+            <AuthLoadingButton>Onboarding</AuthLoadingButton>
+          ) : (
+            <AuthButton>Onboarding</AuthButton>
+          )}
+        </div>
+      </form>
     </div>
   );
 };
