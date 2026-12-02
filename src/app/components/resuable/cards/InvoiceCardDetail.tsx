@@ -6,14 +6,12 @@ import { Button, Table } from "flowbite-react";
 import { format, isValid, parseISO } from "date-fns";
 import FullLogo from "@/app/dashboard/(DashboardLayout)/layout/shared/logo/FullLogo";
 import { companyDetails, invoices } from "@/app/context/invoices";
-import { RootState } from "@/utils/stores/store";
-import { useSelector } from "@/utils/stores/hooks";
+import { useCompanyStore } from "@/utils/stores/hooks";
 
 const InvoiceCardDetail = () => {
   const [selectedInvoice, setSelectedInvoice]: any = useState(null);
 
-  const company: any = useSelector((state: RootState) => state.company.company);
-  // const dispatch = useDispatch();
+  const company: any = useCompanyStore((state) => state.users);
 
   useEffect(() => {
     // Set the first invoice as the default selected invoice initially

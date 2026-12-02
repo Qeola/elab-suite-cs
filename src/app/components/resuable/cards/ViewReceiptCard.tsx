@@ -6,15 +6,14 @@ import { Button, Table } from "flowbite-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import FullLogo from "@/app/dashboard/(DashboardLayout)/layout/shared/logo/FullLogo";
 import { companyDetails, receipt } from "@/app/context/invoices";
-import { RootState } from "@/utils/stores/store";
-import { useSelector } from "@/utils/stores/hooks";
+import { useCompanyStore } from "@/utils/stores/hooks";
 import { PDFFormat } from "./PDFFormat";
 import CurrencyFormatter from "@/utils/helpers/CurrencyFormatter";
 import FormatDate from "@/utils/helpers/FormatDate";
 
 const ViewReceiptCard = () => {
   const [selectedInvoice, setSelectedInvoice]: any = useState(null);
-  const company: any = useSelector((state: RootState) => state.company.company);
+  const company: any = useCompanyStore((state) => state.users);
   const pathName = usePathname();
   const getTitle = pathName.split("/").pop();
 

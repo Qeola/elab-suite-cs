@@ -1,44 +1,28 @@
-import { getRequest } from "@/utils/api/apiRequestsMethod";
-import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
-type InitialState = {
-  loading: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  users: any;
-  error: string;
+type CompanyData = {
+  id?: string | number;
+  name?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  [key: string]: unknown;
 };
 
-const initialState: InitialState = {
-  loading: false,
-  users: [],
-  error: "",
+type CompanyState = {
+  users: CompanyData;
+  setUsers: (users: CompanyData) => void;
+  clearUsers: () => void;
 };
 
-export const getUser = createAsyncThunk("users/getUser", async () => {
-  const response = await getRequest(`users/current-user`);
-  return response.data.data;
-});
-const companySlice = createSlice({
-  name: "company",
-  initialState,
-  reducers: {},
-  extraReducers: (builder) => {
-    builder.addCase(getUser.pending, (state) => {
-      state.loading = true;
-    });
-    builder.addCase(
-      getUser.fulfilled,
-      (state, action: PayloadAction<InitialState>) => {
-        state.loading = false;
-        state.users = action.payload;
-        state.error = "";
-      },
-    );
-    builder.addCase(getUser.rejected, (state, action) => {
-      state.loading = false;
-      state.error = action.error.message || "Something went wrong";
-    });
-  },
-});
-
-export default companySlice.reducer;
+export const useCompanyStore = create<CompanyState>()(
+  persist(
+    (set) => ({
+      users: {},
+      setUsers: (users) => set({ users }),
+      clearUsers: () => set({ users: {} }),
+    }),
+    { name: "company-store" },
+  ),
+);

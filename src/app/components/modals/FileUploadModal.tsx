@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Modal } from "flowbite-react";
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from "formik";
-import * as Yup from "yup";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { HiCloudUpload } from "react-icons/hi";
 import SubmitButton from "../resuable/button/SubmitButton";
 import FunctionButton from "../resuable/button/FunctionButton";
@@ -15,10 +16,20 @@ interface FileModalProps {
   onConfirm: () => void;
 }
 
-interface FormValues {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  file: any;
-}
+const allowedTypes = [
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
+const schema = z.object({
+  file: z
+    .custom<File>((value) => value instanceof File, "Please upload a file.")
+    .refine(
+      (file) => allowedTypes.includes(file.type),
+      "Only CSV, XLS, or XLSX files are allowed.",
+    ),
+});
+type FormValues = z.infer<typeof schema>;
 
 const FileUploadModal: React.FC<FileModalProps> = ({
   isOpen,
@@ -27,35 +38,22 @@ const FileUploadModal: React.FC<FileModalProps> = ({
   title,
 }) => {
   const [fileName, setFileName] = useState<string | null>(null);
-
-  const validationSchema = Yup.object().shape({
-    file: Yup.mixed()
-      .required("Please upload a file.")
-      .test(
-        "fileType",
-        "Only CSV, XLS, or XLSX files are allowed.",
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (value: any) => {
-          return (
-            value &&
-            [
-              "text/csv",
-              "application/vnd.ms-excel",
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ].includes(value.type)
-          );
-        },
-      ),
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { file: undefined as unknown as File },
   });
-
-  const handleSubmit = (
-    values: FormValues,
-    { resetForm }: FormikHelpers<FormValues>,
-  ) => {
+  const onSubmit = (values: FormValues) => {
     console.log("Uploading:", values.file);
     onConfirm();
     onClose();
-    resetForm();
+    reset();
+    setFileName(null);
   };
 
   return (
@@ -63,78 +61,57 @@ const FileUploadModal: React.FC<FileModalProps> = ({
       <Modal.Header className="pb-2">{title}</Modal.Header>
       <Modal.Body>
         <p className="text-gray-600 text-sm">
-          Upload an Excel or .csv file to import your {title.toLowerCase()}{" "}
-          data.
+          Upload an Excel or .csv file to import your {title.toLowerCase()} data.
         </p>
-
-        <Formik
-          initialValues={{ file: null }}
-          validationSchema={validationSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ setFieldValue }) => (
-            <Form>
-              {/* Upload Box */}
-              <div className="border-dashed border-2 border-gray-300 rounded-lg p-6 flex flex-col items-center mt-4">
-                <HiCloudUpload className="text-primary text-4xl mb-2" />
-                <p className="text-gray-500 text-sm">
-                  Drag and drop or{" "}
-                  <span className="text-blue-600 cursor-pointer">browse</span>{" "}
-                  file
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <div className="border-dashed border-2 border-gray-300 rounded-lg p-6 flex flex-col items-center mt-4">
+            <HiCloudUpload className="text-primary text-4xl mb-2" />
+            <p className="text-gray-500 text-sm">
+              Drag and drop or{" "}
+              <span className="text-blue-600 cursor-pointer">browse</span> file
+            </p>
+            <input
+              type="file"
+              accept=".csv,.xls,.xlsx"
+              className="hidden"
+              id="fileUpload"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) {
+                  setValue("file", file, { shouldValidate: true });
+                  setFileName(file.name);
+                } else {
+                  setFileName(null);
+                }
+              }}
+            />
+            <label
+              htmlFor="fileUpload"
+              className="cursor-pointer w-full text-center"
+            >
+              {fileName ? (
+                <p className="mt-3 text-gray-700 font-medium text-sm">
+                  {fileName}
                 </p>
-
-                <Field name="file">
-                  {() => (
-                    <>
-                      <input
-                        type="file"
-                        accept=".csv,.xls,.xlsx"
-                        className="hidden"
-                        id="fileUpload"
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        onChange={(event: any) => {
-                          const file = event.target.files[0];
-                          setFieldValue("file", file);
-                          setFileName(file ? file.name : null);
-                        }}
-                      />
-                      <label
-                        htmlFor="fileUpload"
-                        className="cursor-pointer w-full text-center"
-                      >
-                        {fileName ? (
-                          <p className="mt-3 text-gray-700 font-medium text-sm">
-                            {fileName}
-                          </p>
-                        ) : (
-                          <p className="mt-3 text-gray-400 text-sm">
-                            No file selected
-                          </p>
-                        )}
-                      </label>
-                    </>
-                  )}
-                </Field>
-
-                <ErrorMessage
-                  name="file"
-                  component="div"
-                  className="text-red-500 text-sm mt-2"
-                />
+              ) : (
+                <p className="mt-3 text-gray-400 text-sm">
+                  No file selected
+                </p>
+              )}
+            </label>
+            {errors.file && (
+              <div className="text-red-500 text-sm mt-2">
+                {errors.file.message}
               </div>
-
-              {/* Buttons */}
-              <div className="flex justify-end ">
-                <div className="flex justify-end mt-4 space-x-2">
-                  <FunctionButton click={onClose} variant="outlined">
-                    Cancel
-                  </FunctionButton>
-                  <SubmitButton>Upload</SubmitButton>
-                </div>
-              </div>
-            </Form>
-          )}
-        </Formik>
+            )}
+          </div>
+          <div className="flex justify-end mt-4 space-x-2">
+            <FunctionButton click={onClose} variant="outlined">
+              Cancel
+            </FunctionButton>
+            <SubmitButton>Upload</SubmitButton>
+          </div>
+        </form>
       </Modal.Body>
     </Modal>
   );

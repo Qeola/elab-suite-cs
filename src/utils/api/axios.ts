@@ -3,15 +3,13 @@ import axios from "axios";
 
 let token: string | null = "";
 
-// token = Cookies.get("awaHealthUSr_token") || "";
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const getToken: any = () => (token ? token : null);
 
 export const getAuthorizationHeader = () => `Bearer ${getToken()}`;
 
 const axiosInstance = axios.create({
-  baseURL: "",
+  baseURL: process.env.NEXT_PUBLIC_BASE_API_URL || "",
   headers: {
     Authorization: getAuthorizationHeader(),
     Accept: "application/json",

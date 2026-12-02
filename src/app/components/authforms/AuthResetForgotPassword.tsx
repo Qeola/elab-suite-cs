@@ -1,150 +1,128 @@
 "use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Label, TextInput } from "flowbite-react";
-import React, { useState } from "react";
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from "formik";
-import * as Yup from "yup";
-import AuthLoadingButton from "@/app/components/resuable/button/AuthLoading";
-import AuthButton from "@/app/components/resuable/button/AuthButton";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { useParams } from "next/navigation";
 import { HiEye, HiEyeOff } from "react-icons/hi";
+import { z } from "zod";
+import AuthLoadingButton from "@/app/components/resuable/button/AuthLoading";
+import AuthButton from "@/app/components/resuable/button/AuthButton";
+import { useResetPasswordMutation } from "@/utils/hooks/useAuth";
 
-interface FormValues {
-  token: string | string[] | undefined;
-  password: string;
-  confirm_Password: string;
-}
+const schema = z
+  .object({
+    token: z.union([z.string(), z.array(z.string())]).optional(),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters long")
+      .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+      .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+      .regex(/\d/, "Password must contain a number")
+      .regex(
+        /[!@#$%^&*(),.?":{}|<>]/,
+        "Password must contain a special character",
+      ),
+    confirm_password: z.string(),
+  })
+  .refine((values) => values.password === values.confirm_password, {
+    message: "Passwords must match",
+    path: ["confirm_password"],
+  });
+type FormValues = z.infer<typeof schema>;
 
 const AuthResetPassword = () => {
-  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const params = useParams();
-  const initialValues = {
-    token: params.token,
-    password: "",
-    confirm_Password: "",
-  };
-  const validationSchema = Yup.object({
-    password: Yup.string()
-      .required("Password is required")
-      .required("Password is required")
-      .matches(
-        RegExp("(.*[a-z].*)"),
-        "Password must contain at least one lowercase letter",
-      )
-      .matches(
-        RegExp("(.*[A-Z].*)"),
-        "Password must contain at least one uppercase letter",
-      )
-      .matches(RegExp("(.*\\d.*)"), "Password must contain a number")
-      .matches(
-        RegExp('[!@#$%^&*(),.?":{}|<>]'),
-        "Password must contain a special character",
-      )
-      .min(8, "Password must be at least 8 characters long"),
-    confirm_password: Yup.string()
-      .oneOf([Yup.ref("password")], "Passwords must match")
-      .required("Confirm password is required"),
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, touchedFields },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { token: params.token, password: "", confirm_password: "" },
   });
+  const mutation = useResetPasswordMutation();
 
-  const handleSubmit = (
-    values: FormValues,
-    { resetForm }: FormikHelpers<FormValues>,
-  ) => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      resetForm();
-      console.log("Submitted Data:", values);
-    }, 1500);
-  };
+  const onSubmit = (values: FormValues) =>
+    mutation.mutate(values, {
+      onSuccess: () => {
+        reset();
+        console.log("Submitted Data:", values);
+      },
+    });
+
   return (
-    <>
-      <Formik
-        initialValues={initialValues}
-        validationSchema={validationSchema}
-        onSubmit={handleSubmit}
-      >
-        {({ touched, errors }) => (
-          <Form className="mt-6">
-            {/* New Password */}
-            <div className="mb-4">
-              <Label
-                htmlFor="password"
-                value="Password *"
-                className="mb-2 block"
-              />
-              <div className="relative w-full">
-                <Field
-                  id="password"
-                  name="password"
-                  sizing="lg"
-                  type={showPassword ? "text" : "password"}
-                  className={`form-control w-full ${touched.password && errors.password ? "error" : ""}`}
-                  as={TextInput}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-3 flex items-center text-gray-500"
-                >
-                  {showPassword ? <HiEyeOff size={22} /> : <HiEye size={22} />}
-                </button>
-              </div>
-              <ErrorMessage
-                name="password"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Confirm Password */}
-            <div className="mb-4">
-              <Label
-                htmlFor="confirm_password"
-                value="Confirm Password *"
-                className="mb-2 block"
-              />
-              <div className="relative w-full">
-                <Field
-                  id="confirm_password"
-                  name="confirm_password"
-                  sizing="lg"
-                  type={showNewPassword ? "text" : "password"}
-                  className={`form-control w-full ${touched.confirm_Password && errors.confirm_Password ? "error" : ""}`}
-                  as={TextInput}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute inset-y-0 right-3 flex items-center text-gray-500"
-                >
-                  {showNewPassword ? (
-                    <HiEyeOff size={22} />
-                  ) : (
-                    <HiEye size={22} />
-                  )}
-                </button>
-              </div>
-              <ErrorMessage
-                name="confirm_password"
-                component="div"
-                className="text-red-500 text-sm mt-1"
-              />
-            </div>
-
-            {/* Submit Button */}
-            <div className="mt-6">
-              {loading ? (
-                <AuthLoadingButton />
-              ) : (
-                <AuthButton>Reset Password</AuthButton>
-              )}
-            </div>
-          </Form>
+    <form className="mt-6" onSubmit={handleSubmit(onSubmit)}>
+      <div className="mb-4">
+        <Label htmlFor="password" value="Password *" className="mb-2 block" />
+        <div className="relative w-full">
+          <TextInput
+            id="password"
+            {...register("password")}
+            sizing="lg"
+            type={showPassword ? "text" : "password"}
+            className={`form-control w-full ${
+              touchedFields.password && errors.password ? "error" : ""
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((value) => !value)}
+            className="absolute inset-y-0 right-3 flex items-center text-gray-500"
+          >
+            {showPassword ? <HiEyeOff size={22} /> : <HiEye size={22} />}
+          </button>
+        </div>
+        {errors.password && (
+          <div className="text-red-500 text-sm mt-1">
+            {errors.password.message}
+          </div>
         )}
-      </Formik>
-    </>
+      </div>
+      <div className="mb-4">
+        <Label
+          htmlFor="confirm_password"
+          value="Confirm Password *"
+          className="mb-2 block"
+        />
+        <div className="relative w-full">
+          <TextInput
+            id="confirm_password"
+            {...register("confirm_password")}
+            sizing="lg"
+            type={showConfirmPassword ? "text" : "password"}
+            className={`form-control w-full ${
+              touchedFields.confirm_password && errors.confirm_password
+                ? "error"
+                : ""
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirmPassword((value) => !value)}
+            className="absolute inset-y-0 right-3 flex items-center text-gray-500"
+          >
+            {showConfirmPassword ? <HiEyeOff size={22} /> : <HiEye size={22} />}
+          </button>
+        </div>
+        {errors.confirm_password && (
+          <div className="text-red-500 text-sm mt-1">
+            {errors.confirm_password.message}
+          </div>
+        )}
+      </div>
+      <div className="mt-6">
+        {mutation.isPending ? (
+          <AuthLoadingButton />
+        ) : (
+          <AuthButton>Reset Password</AuthButton>
+        )}
+      </div>
+    </form>
   );
 };
 
